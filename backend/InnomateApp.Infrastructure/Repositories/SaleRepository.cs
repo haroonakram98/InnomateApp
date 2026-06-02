@@ -51,6 +51,11 @@ namespace InnomateApp.Infrastructure.Repositories
             await _context.SaleDetails.AddAsync(detail);
         }
 
+        public async Task AddSaleDetailBatchAsync(SaleDetailBatch batch)
+        {
+            await _context.SaleDetailBatches.AddAsync(batch);
+        }
+
         public async Task UpdateSaleDetailAsync(SaleDetail detail)
         {
             _context.SaleDetails.Update(detail);

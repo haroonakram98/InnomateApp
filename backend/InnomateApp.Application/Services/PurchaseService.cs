@@ -124,38 +124,30 @@ namespace InnomateApp.Application.Services
                 // Process each purchase detail
                 foreach (var detail in purchase.PurchaseDetails)
                 {
+                    if (purchase.TenantId > 0 && detail.TenantId == 0)
+                    {
+                        detail.SetTenantId(purchase.TenantId);
+                    }
+
                     // Initialize remaining quantity for FIFO tracking
                     detail.RemainingQty = detail.Quantity;
 
                     // Update purchase detail
                     await _uow.Purchases.UpdatePurchaseDetailAsync(detail);
 
-                    // Create stock transaction
-                    var stockTransaction = new StockTransaction
-                    {
-                        ProductId = detail.ProductId,
-                        TransactionType = 'I',
-                        Quantity = detail.Quantity,
-                        UnitCost = detail.UnitCost,
-                        TotalCost = detail.TotalCost,
-                        CreatedAt = DateTime.UtcNow,
-                        Reference = $"PUR-{purchase.InvoiceNo}",
-                        Notes = $"Purchase receipt - {purchase.InvoiceNo}",
-                        ReferenceId = purchase.PurchaseId
-                    };
+                    var stockTransaction = StockTransaction.Create(
+                        purchase.TenantId,
+                        detail.ProductId,
+                        'P',
+                        purchase.PurchaseId,
+                        detail.PurchaseDetailId,
+                        detail.Quantity,
+                        detail.UnitCost,
+                        purchase.InvoiceNo,
+                        $"Purchase receipt - {purchase.InvoiceNo}");
 
                     await _uow.Stock.AddStockTransactionAsync(stockTransaction);
-
-                    // Update stock summary
-                    await _uow.Stock.UpdateStockSummaryAsync(new StockSummary
-                    {
-                        ProductId = detail.ProductId,
-                        TotalIn = detail.Quantity,
-                        Balance = detail.Quantity,
-                        AverageCost = detail.UnitCost,
-                        TotalValue = detail.TotalCost,
-                        LastUpdated = DateTime.UtcNow
-                    });
+                    await _uow.Stock.ApplyStockInAsync(detail.ProductId, detail.Quantity, detail.UnitCost);
                 }
 
                 // Update purchase

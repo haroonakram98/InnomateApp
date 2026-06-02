@@ -34,7 +34,7 @@ import type { SaleDTO, CreateSaleDTO, CreateSaleDetailDTO, CreatePaymentDTO } fr
 import { useToastStore } from "@/store/useToastStore.js";
 import { useSaleStore } from "@/store/useSaleStore.js";
 import { useSalesProducts, useProductActions } from "@/store/useProductStore.js";
-import { useCustomers, useCustomerActions } from "@/store/usecustomerStore.js";
+import { useCustomers, useCustomerActions } from "@/store/useCustomerStore.js";
 import { useTheme } from "@/hooks/useTheme.js";
 import { CustomerDTO } from "@/types/customer.js";
 import CustomerModal from '@/components/customer/CustomerModal.js';
@@ -319,33 +319,28 @@ export default function SaleForm({ onClose, onShowInvoice }: SaleFormProps) {
         case '1':
         case '2':
         case '3':
-          if (e.ctrlKey) {
-            e.preventDefault();
-            const customerIndex = parseInt(e.key) - 1;
-            if (customers[customerIndex]) {
-              setSelectedCustomer(customers[customerIndex]);
-              setValue('customerId', customers[customerIndex].customerId);
-              toast(`Selected customer: ${customers[customerIndex].name}`, 'success');
-            }
-          }
-          break;
-
-        case '1':
-        case '2':
-        case '3':
         case '4':
         case '5':
         case '6':
         case '7':
         case '8':
-        case '9':
-          if (e.altKey && focusedLineIndex >= 0) {
+        case '9': {
+          const digit = parseInt(e.key, 10);
+          if (e.ctrlKey && digit >= 1 && digit <= 3) {
             e.preventDefault();
-            const quantity = parseInt(e.key);
-            updateQuantity(focusedLineIndex, quantity);
-            toast(`Set quantity to ${quantity}`, 'success');
+            const customerIndex = digit - 1;
+            if (customers[customerIndex]) {
+              setSelectedCustomer(customers[customerIndex]);
+              setValue('customerId', customers[customerIndex].customerId);
+              toast(`Selected customer: ${customers[customerIndex].name}`, 'success');
+            }
+          } else if (e.altKey && focusedLineIndex >= 0) {
+            e.preventDefault();
+            updateQuantity(focusedLineIndex, digit);
+            toast(`Set quantity to ${digit}`, 'success');
           }
           break;
+        }
 
         case '+':
         case '=':

@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using FluentValidation;
 using InnomateApp.Application.Common.Validators;
 using InnomateApp.Application.Common.Behavior;
@@ -15,6 +15,7 @@ using InnomateApp.Infrastructure.Repositories;
 using InnomateApp.Infrastructure.Data;
 using InnomateApp.Infrastructure.Security;
 using InnomateApp.API.Context;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
@@ -66,6 +67,7 @@ builder.Services.AddScoped<IReturnService, ReturnService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<ITenantService, TenantService>();
 builder.Services.AddScoped<ISequenceService, SequenceService>();
+builder.Services.AddScoped<ISettingService, SettingService>();
 // Infrastructure repositories
 builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
 builder.Services.AddScoped<IRoleRepository, RoleRepository>();
@@ -84,6 +86,7 @@ builder.Services.AddScoped<IStockTransactionRepository, StockTransactionReposito
 builder.Services.AddScoped<ISupplierRepository, SupplierRepository>();
 builder.Services.AddScoped<IReturnRepository, ReturnRepository>();
 builder.Services.AddScoped<ITenantRepository, TenantRepository>();
+builder.Services.AddScoped<ISettingRepository, SettingRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<ITenantProvider, TenantProvider>();
 builder.Services.AddScoped<IDatabaseInitializer, DatabaseInitializer>();
@@ -102,8 +105,12 @@ builder.Services.AddHostedService<LoginUpdateWorker>();
 builder.Services.AddAutoMapper(typeof(MappingProfile));
 
 // JWT Config
-var jwtKey = builder.Configuration["Jwt:Key"]
-             ?? throw new InvalidOperationException("JWT Key is missing in configuration.");
+var jwtKey = builder.Configuration["Jwt:Key"];
+if (string.IsNullOrWhiteSpace(jwtKey))
+{
+    throw new InvalidOperationException(
+        "JWT Key is missing. Set Jwt__Key via environment variables, User Secrets (Development), or .env for Docker.");
+}
 
 var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey));
 
@@ -124,8 +131,13 @@ builder.Services.AddAuthentication("Bearer")
 
 
 
-// Authorization MUST BE BEFORE .Build()
-builder.Services.AddAuthorization();
+// Require authentication on all endpoints unless [AllowAnonymous] is applied
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
 
 // CORS
 var allowedOrigins = builder.Configuration["AllowedOrigins"]
@@ -199,6 +211,7 @@ app.UseMiddleware<PerformanceMonitoringMiddleware>();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<TenantContextMiddleware>();
 app.UseMiddleware<AuditMiddleware>();
 
 app.MapControllers();

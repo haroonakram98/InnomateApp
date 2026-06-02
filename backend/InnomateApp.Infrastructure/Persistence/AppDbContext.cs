@@ -1,4 +1,4 @@
-﻿using InnomateApp.Domain.Entities;
+using InnomateApp.Domain.Entities;
 using InnomateApp.Domain.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -300,6 +300,7 @@ namespace InnomateApp.Infrastructure.Persistence
             modelBuilder.Entity<StockSummary>().HasQueryFilter(ss => ss.TenantId == this.TenantIdFilter);
             modelBuilder.Entity<StockTransaction>().HasQueryFilter(st => st.TenantId == this.TenantIdFilter);
             modelBuilder.Entity<User>().HasQueryFilter(u => u.TenantId == this.TenantIdFilter);
+            modelBuilder.Entity<Setting>().HasQueryFilter(s => s.TenantId == this.TenantIdFilter);
 
             // Details
             modelBuilder.Entity<SaleDetail>().HasQueryFilter(sd => sd.TenantId == this.TenantIdFilter);
@@ -329,6 +330,10 @@ namespace InnomateApp.Infrastructure.Persistence
                         break;
 
                     case EntityState.Modified:
+                        if (tenantId > 0 && entry.Entity.TenantId == 0)
+                        {
+                            entry.Entity.SetTenantId(tenantId);
+                        }
                         SetAuditFields(entry, userId, false);
                         break;
                 }

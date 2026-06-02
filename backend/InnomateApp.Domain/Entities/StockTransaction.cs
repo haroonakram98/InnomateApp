@@ -22,13 +22,14 @@ namespace InnomateApp.Domain.Entities
 
         public StockTransaction() { }
 
-        public static StockTransaction Create(int tenantId, int productId, char type, int refId, decimal qty, decimal cost, string reference, string? notes = null)
+        public static StockTransaction Create(int tenantId, int productId, char type, int transactionId, int referenceId, decimal qty, decimal cost, string reference, string? notes = null)
         {
             var transaction = new StockTransaction
             {
                 ProductId = productId,
+                TransactionId = transactionId,
                 TransactionType = type,
-                ReferenceId = refId,
+                ReferenceId = referenceId,
                 Quantity = qty,
                 UnitCost = cost,
                 TotalCost = qty * cost,

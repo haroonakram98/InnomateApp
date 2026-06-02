@@ -15,7 +15,7 @@ export const login = async (data: LoginRequest): Promise<AuthResponse> => {
 
 export const register = async (data: RegisterRequest): Promise<AuthResponse> => {
   try {
-    const response = await axios.post("/auth/register", data);
+    const response = await axios.post("/Auth/register", data);
     return response.data;
   }
   catch (error: any) {

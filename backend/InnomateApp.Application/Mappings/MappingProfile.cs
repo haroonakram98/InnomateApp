@@ -27,7 +27,8 @@ namespace InnomateApp.Application.Mappings
 
             // Product mappings
             CreateMap<Product, ProductDto>()
-                .ForMember(dest => dest.CategoryName, opt => opt.MapFrom(src => src.Category != null ? src.Category.Name : null));
+                .ForMember(dest => dest.CategoryName, opt => opt.MapFrom(src => src.Category != null ? src.Category.Name : null))
+                .ForMember(dest => dest.StockSummary, opt => opt.MapFrom(src => src.StockSummary));
             CreateMap<Product, ProductStockDto>()
                 .IncludeBase<Product, ProductDto>();
             CreateMap<CreateProductDto, Product>();

@@ -15,6 +15,7 @@ namespace InnomateApp.Application.Interfaces
         Task UpdateSaleDetailAsync(SaleDetail detail);
         Task<SaleDetail?> GetSaleDetailAsync(int saleDetailId);
         Task<SaleDetail?> GetSaleDetailWithBatchesAsync(int saleDetailId);
+        Task AddSaleDetailBatchAsync(SaleDetailBatch batch);
 
         // ✅ BONUS: Additional useful methods
         Task<IEnumerable<SaleDetail>> GetSaleDetailsWithBatchesBySaleIdAsync(int saleId);

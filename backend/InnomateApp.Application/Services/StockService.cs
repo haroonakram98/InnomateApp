@@ -1,4 +1,4 @@
-﻿// StockService.cs
+// StockService.cs
 using AutoMapper;
 using InnomateApp.Application.DTOs;
 using InnomateApp.Application.Interfaces;
@@ -242,7 +242,7 @@ namespace InnomateApp.Application.Services
         {
             try
             {
-                var summary = await _uow.Stock.GetStockSummaryByProductIdAsync(productId);
+                var summary = await _uow.Stock.GetStockSummaryByProductIdIgnoreTenantAsync(productId);
                 return summary?.Balance ?? 0;
             }
             catch (Exception ex)
@@ -270,16 +270,26 @@ namespace InnomateApp.Application.Services
         {
             try
             {
+                // Ensure all pending changes (including newly added StockTransactions) are written to the DB
+                // inside the current transaction, so they are retrieved by the query below.
+                await _uow.SaveChangesAsync();
+
                 var transactions = await _uow.Stock.GetStockTransactionsByProductAsync(productId);
-                var summary = await _uow.Stock.GetStockSummaryByProductIdAsync(productId);
+                var summary = await _uow.Stock.GetStockSummaryByProductIdIgnoreTenantAsync(productId);
 
                 if (summary == null)
                 {
-                    summary = new StockSummary
+                    var product = await _uow.Products.GetByIdAsync(productId);
+                    var tenantId = product?.TenantId ?? 0;
+                    summary = StockSummary.Create(tenantId, productId);
+                }
+                else if (summary.TenantId == 0)
+                {
+                    var product = await _uow.Products.GetByIdAsync(productId);
+                    if (product != null && product.TenantId > 0)
                     {
-                        ProductId = productId,
-                        LastUpdated = DateTime.Now
-                    };
+                        summary.SetTenantId(product.TenantId);
+                    }
                 }
 
                 // Calculate totals from transactions
@@ -305,6 +315,7 @@ namespace InnomateApp.Application.Services
                 summary.LastUpdated = DateTime.Now;
 
                 await _uow.Stock.UpdateStockSummaryAsync(summary);
+                await _uow.SaveChangesAsync();
                 return true;
             }
             catch (Exception ex)
@@ -384,7 +395,6 @@ namespace InnomateApp.Application.Services
 
             if (result.Success)
             {
-                // Update stock summary (Caller responsibility to avoid circular dep)
                 await UpdateStockSummaryAsync(productId);
             }
 

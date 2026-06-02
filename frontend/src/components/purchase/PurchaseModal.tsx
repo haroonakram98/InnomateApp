@@ -34,7 +34,7 @@ export default function PurchaseModal({ isOpen, onClose }: PurchaseModalProps) {
         purchaseDate: new Date().toISOString().split('T')[0],
         notes: '',
         invoiceNo: '',
-        createdBy: user?.id || 1,
+        createdBy: Number(user?.id) || 1,
         purchaseDetails: []
     });
 
@@ -43,7 +43,6 @@ export default function PurchaseModal({ isOpen, onClose }: PurchaseModalProps) {
         quantity: 0,
         unitCost: 0,
         batchNo: '',
-        expiryDate: ''
     });
 
     // Load initial data
@@ -60,9 +59,19 @@ export default function PurchaseModal({ isOpen, onClose }: PurchaseModalProps) {
     const handleAddDetail = async () => {
         if (!newDetail.productId || newDetail.quantity <= 0 || newDetail.unitCost <= 0) return;
 
+        const line: CreatePurchaseDetailDTO = {
+            productId: newDetail.productId,
+            quantity: newDetail.quantity,
+            unitCost: newDetail.unitCost,
+        };
+        const batchNo = newDetail.batchNo?.trim();
+        if (batchNo) line.batchNo = batchNo;
+        const expiryDate = newDetail.expiryDate?.trim();
+        if (expiryDate) line.expiryDate = expiryDate;
+
         setFormData(prev => ({
             ...prev,
-            purchaseDetails: [...prev.purchaseDetails, { ...newDetail }]
+            purchaseDetails: [...prev.purchaseDetails, line]
         }));
 
         setNewDetail({
@@ -70,7 +79,6 @@ export default function PurchaseModal({ isOpen, onClose }: PurchaseModalProps) {
             quantity: 0,
             unitCost: 0,
             batchNo: '',
-            expiryDate: ''
         });
     };
 

@@ -1,4 +1,4 @@
-﻿using InnomateApp.Application.Interfaces.Repositories;
+using InnomateApp.Application.Interfaces.Repositories;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -22,6 +22,7 @@ namespace InnomateApp.Application.Interfaces
         ITenantRepository Tenants { get; }
         IRoleRepository Roles { get; }
         IPermissionRepository Permissions { get; }
+        ISettingRepository Settings { get; }
 
         Task<int> SaveChangesAsync();
         Task<int> SaveChangesAsync(CancellationToken cancellationToken);

@@ -48,6 +48,14 @@ namespace InnomateApp.Application.DTOs
 
         [Range(typeof(decimal), "0", "79228162514264337593543950335")]
         public decimal DefaultSalePrice { get; set; }
+
+        /// <summary>Optional opening stock when creating the product.</summary>
+        [Range(typeof(decimal), "0", "79228162514264337593543950335")]
+        public decimal? InitialStockQuantity { get; set; }
+
+        /// <summary>Unit cost for opening stock (defaults to DefaultSalePrice).</summary>
+        [Range(typeof(decimal), "0", "79228162514264337593543950335")]
+        public decimal? InitialUnitCost { get; set; }
     }
 
     public class UpdateProductDto : CreateProductDto

@@ -1,4 +1,4 @@
-﻿using InnomateApp.Application.Interfaces;
+using InnomateApp.Application.Interfaces;
 using InnomateApp.Application.Interfaces.Repositories;
 using InnomateApp.Infrastructure.Persistence;
 using InnomateApp.Infrastructure.Repositories;
@@ -31,6 +31,7 @@ namespace InnomateApp.Infrastructure.Data
             Tenants = new TenantRepository(_context);
             Roles = new RoleRepository(_context);
             Permissions = new PermissionRepository(_context);
+            Settings = new SettingRepository(_context);
         }
 
         public ISupplierRepository Suppliers { get; }
@@ -46,6 +47,7 @@ namespace InnomateApp.Infrastructure.Data
         public ITenantRepository Tenants { get; }
         public IRoleRepository Roles { get; }
         public IPermissionRepository Permissions { get; }
+        public ISettingRepository Settings { get; }
 
         public async Task<int> SaveChangesAsync()
         {

@@ -47,5 +47,11 @@ Thumbs.db
 *.idea/
 .vscode/
 
-# Docker secrets
+# Environment secrets
 .env
+.env.local
+
+# Keep VS Code/Cursor debug configs
+!.vscode/
+!.vscode/launch.json
+!.vscode/tasks.json

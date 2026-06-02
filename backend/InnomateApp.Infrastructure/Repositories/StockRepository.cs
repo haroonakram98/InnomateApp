@@ -20,9 +20,95 @@ namespace InnomateApp.Infrastructure.Repositories
                 .FirstOrDefaultAsync(ss => ss.ProductId == productId);
         }
 
+        public async Task<StockSummary?> GetStockSummaryByProductIdIgnoreTenantAsync(int productId)
+        {
+            return await _context.StockSummaries
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(ss => ss.ProductId == productId);
+        }
+
+        public async Task ApplyStockInAsync(int productId, decimal quantity, decimal unitCost)
+        {
+            var product = await _context.Products
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.ProductId == productId);
+
+            var productTenantId = product?.TenantId ?? 0;
+
+            // Ignore tenant filter so we always find/update the row for this product
+            var stockSummary = await _context.StockSummaries
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(ss => ss.ProductId == productId);
+
+            if (stockSummary == null)
+            {
+                stockSummary = StockSummary.Create(productTenantId, productId);
+                stockSummary.TotalIn = quantity;
+                stockSummary.TotalOut = 0;
+                stockSummary.Balance = quantity;
+                stockSummary.AverageCost = unitCost;
+                stockSummary.TotalValue = quantity * unitCost;
+                await _context.StockSummaries.AddAsync(stockSummary);
+                return;
+            }
+
+            if (productTenantId > 0 && stockSummary.TenantId == 0)
+            {
+                stockSummary.SetTenantId(productTenantId);
+            }
+
+            var totalQuantity = stockSummary.Balance + quantity;
+            var totalValue = (stockSummary.Balance * stockSummary.AverageCost) + (quantity * unitCost);
+
+            stockSummary.TotalIn += quantity;
+            stockSummary.Balance = totalQuantity;
+            stockSummary.AverageCost = totalQuantity > 0 ? totalValue / totalQuantity : 0;
+            stockSummary.TotalValue = stockSummary.Balance * stockSummary.AverageCost;
+            stockSummary.LastUpdated = DateTime.UtcNow;
+        }
+
+        public async Task ApplyStockOutAsync(int productId, decimal quantity)
+        {
+            var stockSummary = await _context.StockSummaries
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(ss => ss.ProductId == productId);
+
+            if (stockSummary == null || stockSummary.Balance < quantity)
+            {
+                throw new InvalidOperationException(
+                    $"Insufficient stock for product {productId}. Balance: {stockSummary?.Balance ?? 0}, Requested: {quantity}");
+            }
+
+            stockSummary.TotalOut += quantity;
+            stockSummary.Balance -= quantity;
+            stockSummary.TotalValue = stockSummary.Balance * stockSummary.AverageCost;
+            stockSummary.LastUpdated = DateTime.UtcNow;
+        }
+
         public async Task UpdateStockSummaryAsync(StockSummary stockSummary)
         {
-            _context.StockSummaries.Update(stockSummary);
+            var existing = await _context.StockSummaries
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(ss => ss.ProductId == stockSummary.ProductId);
+
+            if (existing == null)
+            {
+                await _context.StockSummaries.AddAsync(stockSummary);
+                return;
+            }
+
+            if (stockSummary.TenantId > 0 && existing.TenantId == 0)
+            {
+                existing.SetTenantId(stockSummary.TenantId);
+            }
+
+            existing.TotalIn = stockSummary.TotalIn;
+            existing.TotalOut = stockSummary.TotalOut;
+            existing.Balance = stockSummary.Balance;
+            existing.AverageCost = stockSummary.AverageCost;
+            existing.TotalValue = stockSummary.TotalValue;
+            existing.LastUpdated = stockSummary.LastUpdated;
         }
 
         public async Task AddStockTransactionAsync(StockTransaction transaction)
@@ -33,6 +119,7 @@ namespace InnomateApp.Infrastructure.Repositories
         public async Task<IReadOnlyList<StockTransaction>> GetStockTransactionsByProductAsync(int productId)
         {
             return await _context.StockTransactions
+                .IgnoreQueryFilters()
                 .Where(st => st.ProductId == productId)
                 .OrderByDescending(st => st.CreatedAt)
                 .AsNoTracking()
@@ -42,11 +129,14 @@ namespace InnomateApp.Infrastructure.Repositories
         public async Task<IReadOnlyList<PurchaseDetail>> GetAvailableBatchesForProductAsync(int productId)
         {
             return await _context.PurchaseDetails
+                .IgnoreQueryFilters()
                 .Include(pd => pd.Purchase)
-                .Where(pd => pd.ProductId == productId && pd.RemainingQty > 0)
+                .Where(pd => pd.ProductId == productId
+                    && pd.RemainingQty > 0
+                    && pd.Purchase != null
+                    && pd.Purchase.Status == "Received")
                 .OrderBy(pd => pd.Purchase!.PurchaseDate)
                 .ThenBy(pd => pd.PurchaseDetailId)
-                .AsNoTracking()
                 .ToListAsync();
         }
 

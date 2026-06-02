@@ -20,20 +20,32 @@ namespace InnomateApp.Infrastructure.Repositories
 
         public async Task<IReadOnlyList<Product>> GetProductsWithCategoryAsync()
         {
-            return await _context.Products
+            var products = await _context.Products
                 .Include(p => p.Category)
-                .Include(p => p.StockSummary)
                 .Where(p => p.IsActive)
                 .AsNoTracking()
                 .ToListAsync();
+
+            await AttachStockSummariesAsync(products);
+            return products;
         }
 
         public async Task<Product?> GetProductWithStockInfoAsync(int id)
         {
-            return await _context.Products
+            var product = await _context.Products
                 .Include(p => p.Category)
-                .Include(p => p.StockSummary)
+                .AsNoTracking()
                 .FirstOrDefaultAsync(p => p.ProductId == id);
+
+            if (product == null)
+                return null;
+
+            product.StockSummary = await _context.StockSummaries
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(ss => ss.ProductId == id);
+
+            return product;
         }
 
         public async Task<IReadOnlyList<Product>> GetLowStockProductsAsync()
@@ -53,14 +65,36 @@ namespace InnomateApp.Infrastructure.Repositories
 
         public async Task<IReadOnlyList<Product>> SearchProductsAsync(string searchTerm)
         {
-            return await _context.Products
+            var products = await _context.Products
                 .Include(p => p.Category)
-                .Include(p => p.StockSummary)
                 .Where(p => p.IsActive &&
                            (p.Name.Contains(searchTerm) ||
                             p.SKU != null && p.SKU.Contains(searchTerm)))
                 .AsNoTracking()
                 .ToListAsync();
+
+            await AttachStockSummariesAsync(products);
+            return products;
+        }
+
+        private async Task AttachStockSummariesAsync(IReadOnlyList<Product> products)
+        {
+            if (products.Count == 0)
+                return;
+
+            var productIds = products.Select(p => p.ProductId).ToList();
+            var summaries = await _context.StockSummaries
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(ss => productIds.Contains(ss.ProductId))
+                .ToListAsync();
+
+            var byProductId = summaries.ToDictionary(ss => ss.ProductId);
+            foreach (var product in products)
+            {
+                if (byProductId.TryGetValue(product.ProductId, out var summary))
+                    product.StockSummary = summary;
+            }
         }
         public async Task DeactivateAsync(int id)
         {

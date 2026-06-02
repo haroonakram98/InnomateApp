@@ -24,7 +24,7 @@ export const useAuthStore = create<AuthState>()(
       isAuthenticated: false,
 
       login: (data: AuthResponse) => {
-
+debugger;
         // clear any old timer
         if (logoutTimer) clearTimeout(logoutTimer);
 

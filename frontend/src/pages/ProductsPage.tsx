@@ -33,6 +33,9 @@ import { useCategoryActions } from '@/store/useCategoryStore.js';
 import ProductModal from '@/components/product/ProductModal.js';
 import { ProductDTO } from '@/types/product.js';
 
+const getProductBalance = (p: ProductDTO) =>
+  p.stockBalance ?? p.stockSummary?.balance ?? 0;
+
 export default function ProductsPage() {
   const { isDark } = useTheme();
   const products = useProducts();
@@ -57,7 +60,7 @@ export default function ProductsPage() {
   const stats = {
     total: products.length,
     active: products.filter(p => p.isActive).length,
-    critical: products.filter(p => p.isActive && (p.stockBalance || 0) <= (p.reorderLevel || 0)).length,
+    critical: products.filter(p => p.isActive && getProductBalance(p) <= (p.reorderLevel || 0)).length,
     totalValue: products.reduce((acc, p) => acc + (p.totalValue || 0), 0)
   };
 
@@ -212,8 +215,8 @@ export default function ProductsPage() {
                             <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest">SKU/REF</div>
                           </div>
                           <div>
-                            <div className={`font-black text-sm ${(p.stockBalance || 0) <= p.reorderLevel ? 'text-rose-500' : 'text-emerald-500'}`}>
-                              {p.stockBalance || 0} units
+                            <div className={`font-black text-sm ${getProductBalance(p) <= p.reorderLevel ? 'text-rose-500' : 'text-emerald-500'}`}>
+                              {getProductBalance(p)} units
                             </div>
                             <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Balance</div>
                           </div>

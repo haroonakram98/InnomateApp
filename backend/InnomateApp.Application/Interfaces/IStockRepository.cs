@@ -10,6 +10,9 @@ namespace InnomateApp.Application.Interfaces
     public interface IStockRepository : IGenericRepository<StockSummary>
     {
         Task<StockSummary?> GetStockSummaryByProductIdAsync(int productId);
+        Task<StockSummary?> GetStockSummaryByProductIdIgnoreTenantAsync(int productId);
+        Task ApplyStockInAsync(int productId, decimal quantity, decimal unitCost);
+        Task ApplyStockOutAsync(int productId, decimal quantity);
         Task UpdateStockSummaryAsync(StockSummary stockSummary);
         Task AddStockTransactionAsync(StockTransaction transaction);
         Task<IReadOnlyList<StockTransaction>> GetStockTransactionsByProductAsync(int productId);

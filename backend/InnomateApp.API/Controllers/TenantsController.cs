@@ -8,6 +8,7 @@ namespace InnomateApp.API.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [Authorize]
     public class TenantsController : ControllerBase
     {
         private readonly ITenantService _tenantService;

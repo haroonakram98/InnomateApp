@@ -1,6 +1,27 @@
 import axios from "@/lib/utils/axios.js"
 import { PurchaseDTO, CreatePurchaseDTO } from '@/types/purchase.js';
 
+/** API expects DateTime? — omit or null expiryDate; never send "". */
+const buildCreatePurchasePayload = (payload: CreatePurchaseDTO) => ({
+  supplierId: payload.supplierId,
+  purchaseDate: payload.purchaseDate,
+  invoiceNo: payload.invoiceNo?.trim() ?? '',
+  notes: payload.notes?.trim() ?? '',
+  createdBy: Number(payload.createdBy) || 1,
+  purchaseDetails: payload.purchaseDetails.map((d) => {
+    const detail: Record<string, unknown> = {
+      productId: d.productId,
+      quantity: d.quantity,
+      unitCost: d.unitCost,
+    };
+    const batchNo = d.batchNo?.trim();
+    if (batchNo) detail.batchNo = batchNo;
+    const expiryDate = d.expiryDate?.trim();
+    if (expiryDate) detail.expiryDate = expiryDate;
+    return detail;
+  }),
+});
+
 export const purchaseService = {
   getPurchases: async (): Promise<PurchaseDTO[]> => {
     const response = await axios.get('/purchases');
@@ -20,7 +41,7 @@ export const purchaseService = {
   },
 
   createPurchase: async (payload: CreatePurchaseDTO): Promise<PurchaseDTO> => {
-    const response = await axios.post('/purchases', payload);
+    const response = await axios.post('/purchases', buildCreatePurchasePayload(payload));
     return response.data;
   },
 

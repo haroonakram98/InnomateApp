@@ -33,7 +33,10 @@ namespace InnomateApp.Infrastructure.Repositories
 
         public async Task<User?> GetUserByEmailAsync(string email)
         {
-            return await _context.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Email == email);
+            return await _context.Users
+                .IgnoreQueryFilters()
+                .Include(u => u.Roles)
+                .FirstOrDefaultAsync(u => u.Email == email);
         }
 
         public async Task<User> CreateUserAsync(User user)

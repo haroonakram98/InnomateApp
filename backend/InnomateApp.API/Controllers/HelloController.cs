@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace InnomateApp.API.Controllers;
 
@@ -6,6 +7,7 @@ namespace InnomateApp.API.Controllers;
 [Route("api/[controller]")]
 public class HelloController : ControllerBase
 {
+    [AllowAnonymous]
     [HttpGet]
-    public IActionResult Get() => Ok("Hello from InnomateApp API .....f🚀");
+    public IActionResult Get() => Ok("Hello from InnomateApp API");
 }

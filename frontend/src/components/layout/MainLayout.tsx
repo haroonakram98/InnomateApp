@@ -16,11 +16,15 @@ import {
   Tag,
   Truck,
   Building,
+  LogOut,
 } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuthStore } from "@/store/useAuthStore.js";
 import ToastContainer from "@/components/ui/ToastContainer.js";
 import { useTheme } from "@/hooks/useTheme.js";
+import { useToastStore } from "@/store/useToastStore.js";
+import Modal from "@/components/ui/Modal.js";
+import Button from "@/components/ui/Button.js";
 
 const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const navigate = useNavigate();
@@ -28,6 +32,8 @@ const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, logout } = useAuthStore();
   const { theme, toggleTheme, isDark } = useTheme();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+  const pushToast = useToastStore((state) => state.push);
 
   const menu = [
     { icon: Home, label: "Dashboard", path: "/dashboard" },
@@ -52,6 +58,8 @@ const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
   const handleLogout = () => {
     logout();
+    pushToast("Logged out successfully.", "success");
+    setIsLogoutModalOpen(false);
     navigate("/login");
   };
 
@@ -159,16 +167,14 @@ const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                 </p>
               </div>
               <button
-                onClick={handleLogout}
+                onClick={() => setIsLogoutModalOpen(true)}
                 className={`p-2 rounded-lg transition-colors ${isDark
                   ? 'hover:bg-gray-700 text-gray-400'
                   : 'hover:bg-gray-100 text-gray-500'
                   }`}
                 title="Logout"
               >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                </svg>
+                <LogOut size={16} />
               </button>
             </div>
           )}
@@ -180,16 +186,14 @@ const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                 {user?.userName?.charAt(0)?.toUpperCase() || 'U'}
               </div>
               <button
-                onClick={handleLogout}
+                onClick={() => setIsLogoutModalOpen(true)}
                 className={`p-2 rounded-lg transition-colors ${isDark
                   ? 'hover:bg-gray-700 text-gray-400'
                   : 'hover:bg-gray-100 text-gray-500'
                   }`}
                 title="Logout"
               >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                </svg>
+                <LogOut size={16} />
               </button>
             </div>
           )}
@@ -250,6 +254,41 @@ const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
       </main>
 
       <ToastContainer />
+
+      <Modal
+        isOpen={isLogoutModalOpen}
+        onClose={() => setIsLogoutModalOpen(false)}
+        title="Confirm Logout"
+        size="sm"
+      >
+        <div className="flex flex-col items-center text-center p-2">
+          <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 flex items-center justify-center mb-4">
+            <LogOut size={24} />
+          </div>
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+            Log Out of SmartOps?
+          </h3>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
+            Are you sure you want to log out? Any unsaved changes across your open pages will be lost.
+          </p>
+          <div className="flex gap-3 w-full">
+            <Button
+              variant="outline"
+              onClick={() => setIsLogoutModalOpen(false)}
+              className="flex-1"
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              onClick={handleLogout}
+              className="flex-1"
+            >
+              Log Out
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

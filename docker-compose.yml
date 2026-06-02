@@ -1,3 +1,4 @@
+# Uses root ".env" only (see .env.docker.example). Local debugging uses .env.local + user-secrets.
 services:
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2017-latest
@@ -20,6 +21,7 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=Docker
       - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=SmartOps;User Id=sa;Password=${DB_PASSWORD};TrustServerCertificate=True;MultipleActiveResultSets=True;Encrypt=False;
+      - Jwt__Key=${JWT_KEY}
     depends_on:
       - sqlserver
 

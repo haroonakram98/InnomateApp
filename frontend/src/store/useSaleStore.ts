@@ -60,6 +60,14 @@ export const useSaleStore = create<State>((set, get) => ({
 
       const created = await api.createSale(saleWithTotals);
 
+      const { useProductStore } = await import("@/store/useProductStore.js");
+      const { useStockStore } = await import("@/store/useStockStore.js");
+      await Promise.all([
+        useProductStore.getState().actions.fetchProducts(),
+        useProductStore.getState().actions.fetchProductsForSales(),
+        useStockStore.getState().actions.fetchSummaries(),
+      ]);
+
       // Add to store state
       set((state) => ({
         sales: [created, ...state.sales],

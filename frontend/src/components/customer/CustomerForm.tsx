@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { CreateCustomerDto, Customer } from "@/types/customer.js";
 import Button from "@/components/ui/Button.js";
 import Input from "@/components/ui/Input.js";
-import { useCustomerStore } from "@/store/usecustomerStore.js";
+import { useCustomerStore } from "@/store/useCustomerStore.js";
 
 type Props = {
   customerId?: number | null;

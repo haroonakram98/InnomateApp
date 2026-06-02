@@ -21,6 +21,7 @@ import { saleService } from "@/services/saleService.js";
 import { DashboardResponse } from "@/types/dashboard.js";
 import { SaleDTO } from "@/types/sale.js";
 import { useToastStore } from "@/store/useToastStore.js";
+import { useAuthStore } from "@/store/useAuthStore.js";
 import {
   AreaChart,
   Area,
@@ -42,6 +43,7 @@ const SmartOpsDashboard: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [selectedSale, setSelectedSale] = useState<SaleDTO | null>(null);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const { user } = useAuthStore();
   const toast = useToastStore(state => state.push);
 
   const fetchData = async () => {
@@ -145,7 +147,7 @@ const SmartOpsDashboard: React.FC = () => {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-white">
-            Welcome Back, Admin 👋
+            Welcome Back, {user?.userName || "Admin"} 👋
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Here's what's happening with your store today.

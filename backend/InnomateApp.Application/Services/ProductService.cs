@@ -9,15 +9,18 @@ namespace InnomateApp.Application.Services
     {
         private readonly IProductRepository _productRepo;
         private readonly IStockSummaryRepository _stockRepo;
+        private readonly IUnitOfWork _uow;
         private readonly IMapper _mapper;
 
         public ProductService(
             IProductRepository productRepo,
             IStockSummaryRepository stockRepo,
+            IUnitOfWork uow,
             IMapper mapper)
         {
             _productRepo = productRepo;
             _stockRepo = stockRepo;
+            _uow = uow;
             _mapper = mapper;
         }
 
@@ -25,27 +28,13 @@ namespace InnomateApp.Application.Services
         public async Task<IEnumerable<ProductDto>> GetAllAsync()
         {
             var products = await _productRepo.GetProductsWithCategoryAsync();
-
-            return products.Select(p => new ProductDto
-            {
-                ProductId = p.ProductId,
-                Name = p.Name,
-                SKU = p.SKU,
-                CategoryId = p.CategoryId, // Fixed: Added missing CategoryId
-                CategoryName = p.Category?.Name ?? string.Empty,
-                DefaultSalePrice = p.DefaultSalePrice,
-                ReorderLevel = p.ReorderLevel,
-                IsActive = p.IsActive,
-                //StockBalance = p.StockSummary?.Balance ?? 0,
-                //AverageCost = p.StockSummary?.AverageCost ?? 0,
-                //TotalValue = p.StockSummary?.TotalValue ?? 0
-            }).ToList();
+            return products.Select(p => _mapper.Map<ProductDto>(p)).ToList();
         }
 
         // ✅ Get single product by ID
         public async Task<ProductDto?> GetByIdAsync(int id)
         {
-            var product = await _productRepo.GetByIdAsync(id);
+            var product = await _productRepo.GetProductWithStockInfoAsync(id);
             if (product == null)
                 return null;
 
@@ -57,21 +46,14 @@ namespace InnomateApp.Application.Services
         {
             var product = _mapper.Map<Product>(dto);
             var createdProduct = await _productRepo.AddAsync(product);
-            
+            await _uow.SaveChangesAsync();
 
-            // Initialize stock summary
-            var stock = new StockSummary
-            {
-                ProductId = product.ProductId,
-                Balance = 0,
-                TotalIn = 0,
-                TotalOut = 0,
-                AverageCost = 0,
-                TotalValue = 0
-            };
+            var stock = StockSummary.Create(createdProduct.TenantId, createdProduct.ProductId);
             await _stockRepo.AddAsync(stock);
-            //await _stockRepo.SaveChangesAsync();
-            return _mapper.Map<ProductDto>(product);
+            await _uow.SaveChangesAsync();
+
+            var withStock = await _productRepo.GetProductWithStockInfoAsync(createdProduct.ProductId);
+            return _mapper.Map<ProductDto>(withStock ?? createdProduct);
         }
 
         // ✅ Update product details
@@ -85,7 +67,8 @@ namespace InnomateApp.Application.Services
             
             // Fixed: Await the update task properly
             await _productRepo.UpdateAsync(product);
-            
+            await _uow.SaveChangesAsync();
+
             // Re-fetch to get included data (Category, etc)
             var updatedProduct = await _productRepo.GetProductWithStockInfoAsync(product.ProductId);
 
@@ -104,6 +87,7 @@ namespace InnomateApp.Application.Services
                 await _stockRepo.DeleteAsync(product.StockSummary);
 
             await _productRepo.DeleteAsync(product);
+            await _uow.SaveChangesAsync();
             return id;
         }
         public Task DeactivateAsync(int id)

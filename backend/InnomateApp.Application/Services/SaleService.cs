@@ -110,6 +110,15 @@ namespace InnomateApp.Application.Services
 
             try
             {
+                var validationItems = request.SaleDetails
+                    .Select(d => (d.ProductId, d.Quantity))
+                    .ToList();
+                var validationResult = await _stockService.ValidateStockAvailabilityAsync(validationItems);
+                if (!validationResult.IsValid)
+                {
+                    throw new InvalidOperationException(string.Join("; ", validationResult.Errors));
+                }
+
                 var productIds = request.SaleDetails.Select(d => d.ProductId).Distinct().ToList();
                 var productCosts = await _uow.Purchases.GetProductCostsAsync(productIds);
 

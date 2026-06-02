@@ -10,7 +10,7 @@ export interface RegisterRequest {
 }
 
 export interface User {
-  id: number;
+  id: string;
   userName: string;
   email: string;
   tenantId: number;

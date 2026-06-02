@@ -21,8 +21,13 @@ namespace InnomateApp.API.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> CreatePurchase(CreatePurchaseDto createDto)
+        public async Task<IActionResult> CreatePurchase([FromBody] CreatePurchaseDto createDto)
         {
+            if (!ModelState.IsValid)
+            {
+                return ValidationProblem(ModelState);
+            }
+
             var result = await _mediator.Send(new CreatePurchaseCommand { CreateDto = createDto });
             return result.IsSuccess ? Ok(result.Data) : BadRequest(result.Error);
         }

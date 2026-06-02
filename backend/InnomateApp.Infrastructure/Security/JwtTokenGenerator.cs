@@ -1,5 +1,4 @@
-﻿using System;
-using System.IdentityModel.Tokens.Jwt;
+﻿using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using InnomateApp.Application.Interfaces;
@@ -23,19 +22,24 @@ namespace InnomateApp.Infrastructure.Security
             if (user == null)
                 throw new ArgumentNullException(nameof(user), "User cannot be null when generating token.");
 
-            var claims = new[]
+            var claims = new List<Claim>
             {
-                // Standard JWT Claims
-                new Claim(JwtRegisteredClaimNames.Sub, user.UserId.ToString()),
-                new Claim(JwtRegisteredClaimNames.UniqueName, user.Username ?? string.Empty),
-                new Claim(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
-                new Claim("tenant_id", user.TenantId.ToString()),
-
-                // Explicit .NET Identity-Compatible Claims
-                new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),
-                new Claim(ClaimTypes.Name, user.Username ?? string.Empty),
-                new Claim(ClaimTypes.Email, user.Email ?? string.Empty)
+                new(JwtRegisteredClaimNames.Sub, user.UserId.ToString()),
+                new(JwtRegisteredClaimNames.UniqueName, user.Username ?? string.Empty),
+                new(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
+                new("tenant_id", user.TenantId.ToString()),
+                new(ClaimTypes.NameIdentifier, user.UserId.ToString()),
+                new(ClaimTypes.Name, user.Username ?? string.Empty),
+                new(ClaimTypes.Email, user.Email ?? string.Empty),
             };
+
+            foreach (var role in user.Roles)
+            {
+                if (!string.IsNullOrWhiteSpace(role.Name))
+                {
+                    claims.Add(new Claim(ClaimTypes.Role, role.Name));
+                }
+            }
 
             var jwtKey = _configuration["Jwt:Key"];
             if (string.IsNullOrEmpty(jwtKey))
@@ -44,11 +48,13 @@ namespace InnomateApp.Infrastructure.Security
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey));
             var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
+            var expireMinutes = _configuration.GetValue<int?>("Jwt:ExpireMinutes") ?? 480;
+
             var token = new JwtSecurityToken(
                 issuer: _configuration["Jwt:Issuer"] ?? string.Empty,
                 audience: _configuration["Jwt:Audience"] ?? string.Empty,
                 claims: claims,
-                expires: DateTime.Now.AddSeconds(1000),
+                expires: DateTime.UtcNow.AddMinutes(expireMinutes),
                 signingCredentials: creds);
 
             return new JwtSecurityTokenHandler().WriteToken(token);
