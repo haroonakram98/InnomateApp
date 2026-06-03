@@ -1,5 +1,5 @@
 // components/layout/MainLayout.tsx
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Menu,
   ShoppingBag,
@@ -25,6 +25,7 @@ import { useTheme } from "@/hooks/useTheme.js";
 import { useToastStore } from "@/store/useToastStore.js";
 import Modal from "@/components/ui/Modal.js";
 import Button from "@/components/ui/Button.js";
+import { useSettingsStore as useServerSettingsStore } from "@/store/settingsStore.js";
 
 const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const navigate = useNavigate();
@@ -34,6 +35,14 @@ const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const pushToast = useToastStore((state) => state.push);
+
+  const { settings, fetchSettings } = useServerSettingsStore();
+
+  useEffect(() => {
+    if (user && !settings) {
+      fetchSettings();
+    }
+  }, [user, settings, fetchSettings]);
 
   const menu = [
     { icon: Home, label: "Dashboard", path: "/dashboard" },
@@ -46,6 +55,7 @@ const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     { icon: Users, label: "Customers", path: "/customers" },
     { icon: Truck, label: "Suppliers", path: "/suppliers" },
     { icon: Building, label: "Tenants", path: "/tenants", superAdminOnly: true },
+    { icon: Settings, label: "Settings", path: "/settings" },
   ];
 
   const filteredMenu = menu.filter(item => !item.superAdminOnly || user?.tenantId === 1);

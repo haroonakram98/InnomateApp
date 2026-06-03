@@ -36,6 +36,7 @@ import { useSaleStore } from "@/store/useSaleStore.js";
 import { useSalesProducts, useProductActions } from "@/store/useProductStore.js";
 import { useCustomers, useCustomerActions } from "@/store/useCustomerStore.js";
 import { useTheme } from "@/hooks/useTheme.js";
+import { useSettingsStore as useServerSettingsStore } from "@/store/settingsStore.js";
 import { CustomerDTO } from "@/types/customer.js";
 import CustomerModal from '@/components/customer/CustomerModal.js';
 import { useDebounce } from "@/hooks/useDebounce.js";
@@ -89,6 +90,11 @@ const ShortcutItem = ({ keys, action }: { keys: string[]; action: string }) => (
 );
 
 export default function SaleForm({ onClose, onShowInvoice }: SaleFormProps) {
+  const settings = useServerSettingsStore((state) => state.settings);
+  const currencySymbol = settings?.currencySymbol || "Rs.";
+  const enableTax = settings?.enableTax ?? false;
+  const enableDiscounts = settings?.enableDiscounts ?? true;
+
   const toast = useToastStore(state => state.push);
   const { createSale } = useSaleStore();
   const salesProducts = useSalesProducts();
@@ -147,6 +153,14 @@ export default function SaleForm({ onClose, onShowInvoice }: SaleFormProps) {
       taxRate: 0,
     },
   });
+
+  // Load settings and update default tax rate
+  useEffect(() => {
+    if (settings) {
+      const defaultTax = settings.enableTax ? settings.defaultTaxRate : 0;
+      setValue("taxRate", defaultTax);
+    }
+  }, [settings, setValue]);
 
   const { fields, append, remove } = useFieldArray({
     control,
@@ -643,7 +657,7 @@ export default function SaleForm({ onClose, onShowInvoice }: SaleFormProps) {
     const maxDiscount = saleDetails[index].quantity * saleDetails[index].unitPrice;
     if (discount > maxDiscount) {
       setValue(`saleDetails.${index}.discount`, maxDiscount);
-      toast(`Discount capped at item total (Rs. ${maxDiscount.toFixed(2)})`, 'warning');
+      toast(`Discount capped at item total (${currencySymbol} ${maxDiscount.toFixed(2)})`, 'warning');
     } else {
       setValue(`saleDetails.${index}.discount`, Math.max(0, discount));
     }
@@ -787,11 +801,11 @@ export default function SaleForm({ onClose, onShowInvoice }: SaleFormProps) {
       await new Promise(resolve => setTimeout(resolve, 1000));
 
       if (saleType === 'cash') {
-        toast(`Cash sale completed successfully! Change: Rs. ${Math.max(0, paidAmount - total).toFixed(2)}`, 'success');
+        toast(`Cash sale completed successfully! Change: ${currencySymbol} ${Math.max(0, paidAmount - total).toFixed(2)}`, 'success');
       } else if (partialPayment) {
-        toast(`Credit sale with partial payment completed! Balance: Rs. ${balanceAmount.toFixed(2)}`, 'success');
+        toast(`Credit sale with partial payment completed! Balance: ${currencySymbol} ${balanceAmount.toFixed(2)}`, 'success');
       } else {
-        toast(`Credit sale recorded! Total due: Rs. ${total.toFixed(2)}`, 'success');
+        toast(`Credit sale recorded! Total due: ${currencySymbol} ${total.toFixed(2)}`, 'success');
       }
 
       // Reset form but keep sale type and tax rate
@@ -1061,37 +1075,39 @@ export default function SaleForm({ onClose, onShowInvoice }: SaleFormProps) {
             </div>
 
             {/* Tax Rate Selection */}
-            <div className="mb-3">
-              <label className={`text-xs ${theme.textSecondary} mb-1 block`}>Tax Rate</label>
-              <div className="flex items-center gap-2">
-                <div className="flex-1 flex gap-1">
-                  {quickTaxRates.map(rate => (
-                    <button
-                      key={rate}
-                      type="button"
-                      onClick={() => setValue('taxRate', rate)}
-                      className={`flex-1 px-2 py-1 text-xs rounded transition-colors ${formTaxRate === rate
-                        ? 'bg-blue-500 text-white'
-                        : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600'
-                        }`}
-                    >
-                      {rate}%
-                    </button>
-                  ))}
-                </div>
-                <div className="w-20">
-                  <input
-                    type="number"
-                    step="1"
-                    min="0"
-                    max="100"
-                    {...register('taxRate', { valueAsNumber: true })}
-                    className={`w-full ${theme.input} text-xs ${theme.text} px-2 py-1 rounded border ${theme.inputBorder} outline-none`}
-                    placeholder="Custom %"
-                  />
+            {enableTax && (
+              <div className="mb-3">
+                <label className={`text-xs ${theme.textSecondary} mb-1 block`}>Tax Rate</label>
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 flex gap-1">
+                    {quickTaxRates.map(rate => (
+                      <button
+                        key={rate}
+                        type="button"
+                        onClick={() => setValue('taxRate', rate)}
+                        className={`flex-1 px-2 py-1 text-xs rounded transition-colors ${formTaxRate === rate
+                          ? 'bg-blue-500 text-white'
+                          : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600'
+                          }`}
+                      >
+                        {rate}%
+                      </button>
+                    ))}
+                  </div>
+                  <div className="w-20">
+                    <input
+                      type="number"
+                      step="1"
+                      min="0"
+                      max="100"
+                      {...register('taxRate', { valueAsNumber: true })}
+                      className={`w-full ${theme.input} text-xs ${theme.text} px-2 py-1 rounded border ${theme.inputBorder} outline-none`}
+                      placeholder="Custom %"
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
             {/* Search Products */}
             <div className="relative">
@@ -1152,7 +1168,7 @@ export default function SaleForm({ onClose, onShowInvoice }: SaleFormProps) {
                             </div>
                           </div>
                           <div className="text-right ml-4 flex-shrink-0">
-                            <p className={`text-sm font-semibold ${theme.text}`}>Rs. {product.defaultSalePrice.toFixed(2)}</p>
+                            <p className={`text-sm font-semibold ${theme.text}`}>{currencySymbol} {product.defaultSalePrice.toFixed(2)}</p>
                             <p className={`text-xs ${isOutOfStock
                               ? 'text-red-400'
                               : isLowStock
@@ -1207,7 +1223,7 @@ export default function SaleForm({ onClose, onShowInvoice }: SaleFormProps) {
                           </div>
                         </div>
                         <div className="text-right ml-4 flex-shrink-0">
-                          <p className={`text-sm font-semibold ${theme.text}`}>Rs. {product.defaultSalePrice.toFixed(2)}</p>
+                          <p className={`text-sm font-semibold ${theme.text}`}>{currencySymbol} {product.defaultSalePrice.toFixed(2)}</p>
                           <p className={`text-xs ${isOutOfStock
                             ? 'text-red-400'
                             : isLowStock
@@ -1267,7 +1283,7 @@ export default function SaleForm({ onClose, onShowInvoice }: SaleFormProps) {
                     <th className="text-center py-2 px-2 font-medium w-16">Stock</th>
                     <th className="text-center py-2 px-2 font-medium w-32">Quantity</th>
                     <th className="text-right py-2 px-3 font-medium w-20">Price</th>
-                    <th className="text-center py-2 px-2 font-medium w-20">Disc%</th>
+                    {enableDiscounts && <th className="text-center py-2 px-2 font-medium w-20">Disc%</th>}
                     <th className="text-right py-2 px-3 font-medium w-28">Total</th>
                     <th className="text-center py-2 px-2 font-medium w-10"></th>
                   </tr>
@@ -1364,68 +1380,70 @@ export default function SaleForm({ onClose, onShowInvoice }: SaleFormProps) {
                         <td className={`py-2 px-3 text-right text-sm ${theme.textSecondary}`}>
                           {item.unitPrice.toFixed(2)}
                         </td>
-                        <td className="py-2 px-2">
-                          <div
-                            className={`p-1 rounded ${discountType === 'line' && isFocused && focusedField === 'discount'
-                              ? 'bg-white dark:bg-gray-700 shadow-sm border border-blue-200'
-                              : ''
-                              }`}
-                            onKeyDown={(e) => discountType === 'line' && handleCartKeyNavigation(e, index)}
-                            tabIndex={discountType === 'line' ? 0 : -1}
-                          >
-                            {discountType === 'line' ? (
-                              editingDiscount === index ? (
-                                <div
-                                  className="flex items-center space-x-1"
-                                  onBlur={(e) => {
-                                    // Only stop editing if focus moves OUTSIDE the container
-                                    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-                                      setEditingDiscount(null);
-                                    }
-                                  }}
-                                >
-                                  <input
-                                    ref={el => {
-                                      discountInputRefs.current[index] = el;
+                        {enableDiscounts && (
+                          <td className="py-2 px-2">
+                            <div
+                              className={`p-1 rounded ${discountType === 'line' && isFocused && focusedField === 'discount'
+                                ? 'bg-white dark:bg-gray-700 shadow-sm border border-blue-200'
+                                : ''
+                                }`}
+                              onKeyDown={(e) => discountType === 'line' && handleCartKeyNavigation(e, index)}
+                              tabIndex={discountType === 'line' ? 0 : -1}
+                            >
+                              {discountType === 'line' ? (
+                                editingDiscount === index ? (
+                                  <div
+                                    className="flex items-center space-x-1"
+                                    onBlur={(e) => {
+                                      // Only stop editing if focus moves OUTSIDE the container
+                                      if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                                        setEditingDiscount(null);
+                                      }
                                     }}
-                                    type="number"
-                                    value={saleDetails[index]?.discount ?? ''}
-                                    onChange={(e) => {
-                                      const val = e.target.value === '' ? 0 : parseFloat(e.target.value);
-                                      updateDiscount(index, isNaN(val) ? 0 : val);
-                                    }}
-                                    className={`w-12 ${isDark ? 'bg-gray-700' : 'bg-gray-200'} text-center text-sm rounded px-1 py-0.5 outline-none`}
-                                    autoFocus
-                                    onFocus={(e) => e.target.select()}
-                                  />
-                                  <select
-                                    value={saleDetails[index]?.discountType}
-                                    onChange={(e) => updateDiscount(index, saleDetails[index].discount, e.target.value as '%' | 'Rs')}
-                                    className={`text-xs ${isDark ? 'bg-gray-700' : 'bg-gray-200'} rounded px-1 outline-none`}
                                   >
-                                    <option value="%">%</option>
-                                    <option value="Rs">Rs</option>
-                                  </select>
-                                </div>
+                                    <input
+                                      ref={el => {
+                                        discountInputRefs.current[index] = el;
+                                      }}
+                                      type="number"
+                                      value={saleDetails[index]?.discount ?? ''}
+                                      onChange={(e) => {
+                                        const val = e.target.value === '' ? 0 : parseFloat(e.target.value);
+                                        updateDiscount(index, isNaN(val) ? 0 : val);
+                                      }}
+                                      className={`w-12 ${isDark ? 'bg-gray-700' : 'bg-gray-200'} text-center text-sm rounded px-1 py-0.5 outline-none`}
+                                      autoFocus
+                                      onFocus={(e) => e.target.select()}
+                                    />
+                                    <select
+                                      value={saleDetails[index]?.discountType}
+                                      onChange={(e) => updateDiscount(index, saleDetails[index].discount, e.target.value as '%' | 'Rs')}
+                                      className={`text-xs ${isDark ? 'bg-gray-700' : 'bg-gray-200'} rounded px-1 outline-none`}
+                                    >
+                                      <option value="%">%</option>
+                                      <option value="Rs">Rs</option>
+                                    </select>
+                                  </div>
+                                ) : (
+                                  <button
+                                    onClick={() => {
+                                      setEditingDiscount(index);
+                                      setFocusedLineIndex(index);
+                                      setFocusedField('discount');
+                                    }}
+                                    className={`w-full text-sm ${theme.textSecondary} hover:text-blue-400`}
+                                  >
+                                    {saleDetails[index]?.discount > 0
+                                      ? `${saleDetails[index].discount}${saleDetails[index].discountType === '%' ? '%' : 'Rs'}`
+                                      : '-'}
+                                  </button>
+                                )
                               ) : (
-                                <button
-                                  onClick={() => {
-                                    setEditingDiscount(index);
-                                    setFocusedLineIndex(index);
-                                    setFocusedField('discount');
-                                  }}
-                                  className={`w-full text-sm ${theme.textSecondary} hover:text-blue-400`}
-                                >
-                                  {saleDetails[index]?.discount > 0
-                                    ? `${saleDetails[index].discount}${saleDetails[index].discountType === '%' ? '%' : 'Rs'}`
-                                    : '-'}
-                                </button>
-                              )
-                            ) : (
-                              <div className={`text-center text-sm ${theme.textSecondary}`}>-</div>
-                            )}
-                          </div>
-                        </td>
+                                <div className={`text-center text-sm ${theme.textSecondary}`}>-</div>
+                              )}
+                            </div>
+                          </td>
+                        )}
                         <td className={`py-2 px-3 text-right text-sm font-semibold ${theme.text}`}>
                           {lineTotal.toFixed(2)}
                         </td>
@@ -1451,39 +1469,41 @@ export default function SaleForm({ onClose, onShowInvoice }: SaleFormProps) {
             <div className="space-y-1.5">
               <div className="flex justify-between text-sm">
                 <span className={theme.textSecondary}>Subtotal:</span>
-                <span className={`${theme.text} font-medium`}>Rs. {subtotal.toFixed(2)}</span>
+                <span className={`${theme.text} font-medium`}>{currencySymbol} {subtotal.toFixed(2)}</span>
               </div>
-
+ 
               {/* Discount Type Toggle */}
-              <div className="flex justify-between text-sm items-center">
-                <div className="flex items-center space-x-2">
-                  <span className={theme.textSecondary}>Discount Type:</span>
-                  <div className="flex items-center space-x-1">
-                    <button
-                      onClick={() => setDiscountType('line')}
-                      className={`px-2 py-0.5 text-xs rounded transition-colors ${discountType === 'line'
-                        ? 'bg-blue-500 text-white'
-                        : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600'
-                        }`}
-                    >
-                      Line Item
-                    </button>
-                    <button
-                      onClick={() => setDiscountType('invoice')}
-                      className={`px-2 py-0.5 text-xs rounded transition-colors ${discountType === 'invoice'
-                        ? 'bg-blue-500 text-white'
-                        : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600'
-                        }`}
-                    >
-                      Invoice
-                    </button>
+              {enableDiscounts && (
+                <div className="flex justify-between text-sm items-center">
+                  <div className="flex items-center space-x-2">
+                    <span className={theme.textSecondary}>Discount Type:</span>
+                    <div className="flex items-center space-x-1">
+                      <button
+                        onClick={() => setDiscountType('line')}
+                        className={`px-2 py-0.5 text-xs rounded transition-colors ${discountType === 'line'
+                          ? 'bg-blue-500 text-white'
+                          : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600'
+                          }`}
+                      >
+                        Line Item
+                      </button>
+                      <button
+                        onClick={() => setDiscountType('invoice')}
+                        className={`px-2 py-0.5 text-xs rounded transition-colors ${discountType === 'invoice'
+                          ? 'bg-blue-500 text-white'
+                          : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600'
+                          }`}
+                      >
+                        Invoice
+                      </button>
+                    </div>
                   </div>
+                  <span className="text-red-400 font-medium">- {currencySymbol} {totalDiscount.toFixed(2)}</span>
                 </div>
-                <span className="text-red-400 font-medium">- Rs. {totalDiscount.toFixed(2)}</span>
-              </div>
-
+              )}
+ 
               {/* Invoice Discount Input */}
-              {discountType === 'invoice' && (
+              {enableDiscounts && discountType === 'invoice' && (
                 <div className="flex items-center space-x-2 text-sm">
                   <span className={theme.textSecondary}>Invoice Discount:</span>
                   <div className="flex items-center space-x-1">
@@ -1503,29 +1523,31 @@ export default function SaleForm({ onClose, onShowInvoice }: SaleFormProps) {
                       {...register('invoiceDiscountType')}
                       className={`${isDark ? 'bg-gray-700' : 'bg-gray-200'} text-xs ${theme.text} px-2 py-0.5 rounded outline-none`}
                     >
-                      <option value="Rs">Rs</option>
+                      <option value="Rs">{currencySymbol}</option>
                       <option value="%">%</option>
                     </select>
                   </div>
                 </div>
               )}
-
+ 
               {/* Tax Display */}
-              {formTaxRate > 0 && (
+              {enableTax && formTaxRate > 0 && (
                 <div className="flex justify-between text-sm">
                   <span className={theme.textSecondary}>Tax ({formTaxRate}%):</span>
-                  <span className={`${theme.text} font-medium`}>Rs. {taxAmount.toFixed(2)}</span>
+                  <span className={`${theme.text} font-medium`}>{currencySymbol} {taxAmount.toFixed(2)}</span>
                 </div>
               )}
-
-              <div className={`flex justify-between text-sm pb-2 border-b ${theme.border}`}>
-                <span className={theme.textSecondary}>Total Discount:</span>
-                <span className="text-red-400 font-medium">- Rs. {totalDiscount.toFixed(2)}</span>
-              </div>
-
+ 
+              {enableDiscounts && (
+                <div className={`flex justify-between text-sm pb-2 border-b ${theme.border}`}>
+                  <span className={theme.textSecondary}>Total Discount:</span>
+                  <span className="text-red-400 font-medium">- {currencySymbol} {totalDiscount.toFixed(2)}</span>
+                </div>
+              )}
+ 
               <div className="flex justify-between pt-1.5">
                 <span className={`text-base font-bold ${theme.text}`}>TOTAL:</span>
-                <span className="text-xl font-bold text-blue-400">Rs. {total.toFixed(2)}</span>
+                <span className="text-xl font-bold text-blue-400">{currencySymbol} {total.toFixed(2)}</span>
               </div>
             </div>
           </div>

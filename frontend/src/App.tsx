@@ -12,6 +12,7 @@ import StockPage from "./pages/StockPage.js";
 import PurchasePage from "./pages/PurchasePage.js";
 import SupplierPage from "./pages/SupplierPage.js";
 import TenantsPage from "./pages/TenantsPage.js";
+import SettingsPage from "./pages/SettingsPage.js";
 function App() {
   const { isAuthenticated, user, checkToken } = useAuthStore();
 
@@ -100,6 +101,12 @@ function App() {
           path="/tenants"
           element={
             isAuthenticated ? <TenantsPage /> : <Navigate to="/login" replace />
+          }
+        />
+        <Route
+          path="/settings"
+          element={
+            isAuthenticated ? <SettingsPage /> : <Navigate to="/login" replace />
           }
         />
       </Routes>
